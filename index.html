@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Drift King 3D</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#101820;font-family:system-ui,Arial;color:white;touch-action:none}
+#hud{position:fixed;top:12px;left:12px;z-index:2;background:#0008;padding:10px 14px;border-radius:12px;font-weight:700}
+#hint{position:fixed;top:12px;right:12px;z-index:2;background:#0008;padding:8px 10px;border-radius:10px;font-size:12px}
+#controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 18px;z-index:3;pointer-events:none}
+.group{display:flex;gap:12px;pointer-events:auto}
+button{width:68px;height:68px;border:1px solid #ffffff66;border-radius:18px;background:#172331cc;color:white;font-size:25px;font-weight:800;touch-action:none}
+button:active{background:#e34b37}
+#gas{height:84px;background:#167c46dd}#brake{height:70px;background:#9d332ddd}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:#071019bb;z-index:5}
+#start button{width:auto;height:auto;padding:15px 26px;font-size:18px}
+</style>
+</head>
+<body>
+<div id="hud">DRIFT KING 3D<br><span id="speed">0 km/h</span> · <span id="score">0 pts</span></div>
+<div id="hint">Touch controls · Landscape recommended</div>
+<div id="controls">
+ <div class="group"><button id="left">◀</button><button id="right">▶</button></div>
+ <div class="group"><button id="brake">▼</button><button id="gas">▲</button></div>
+</div>
+<div id="start"><button id="play">START DRIVING</button></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x8db7d8); scene.fog=new THREE.Fog(0x8db7d8,55,220);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xcce8ff,0x4c5540,2));
+const sun=new THREE.DirectionalLight(0xfff0d5,2.7);sun.position.set(-30,55,25);sun.castShadow=true;scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:0x426b3c,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+// oval circuit
+const roadMat=new THREE.MeshStandardMaterial({color:0x252a30,roughness:.92});
+const road=new THREE.Mesh(new THREE.RingGeometry(22,34,128),roadMat);road.rotation.x=-Math.PI/2;road.position.y=0;road.receiveShadow=true;scene.add(road);
+const inner=new THREE.Mesh(new THREE.CircleGeometry(21.7,128),new THREE.MeshStandardMaterial({color:0x4d7c42}));inner.rotation.x=-Math.PI/2;inner.position.y=-.04;scene.add(inner);
+const outer=new THREE.Mesh(new THREE.RingGeometry(34.2,36,128),new THREE.MeshStandardMaterial({color:0xe5e5e5}));outer.rotation.x=-Math.PI/2;outer.position.y=.02;scene.add(outer);
+for(let i=0;i<64;i++){let a=i/64*Math.PI*2;let x=Math.cos(a)*28,z=Math.sin(a)*28;let dash=new THREE.Mesh(new THREE.BoxGeometry(.22,.035,1.6),new THREE.MeshStandardMaterial({color:0xf3f0d8}));dash.position.set(x,.04,z);dash.rotation.y=-a;scene.add(dash)}
+// trees
+for(let i=0;i<48;i++){let a=i/48*Math.PI*2,r=42+(i%3)*2,x=Math.cos(a)*r,z=Math.sin(a)*r;let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.35,2,7),new THREE.MeshStandardMaterial({color:0x68462b}));trunk.position.set(x,1,z);scene.add(trunk);let crown=new THREE.Mesh(new THREE.ConeGeometry(1.6,4,7),new THREE.MeshStandardMaterial({color:i%2?0x1d5732:0x286c3a,roughness:1}));crown.position.set(x,3.6,z);scene.add(crown)}
+// car group
+const car=new THREE.Group();scene.add(car);
+const body=new THREE.Mesh(new THREE.BoxGeometry(2.1,.65,4.1),new THREE.MeshStandardMaterial({color:0xd52b24,metalness:.55,roughness:.28}));body.position.y=.85;body.castShadow=true;car.add(body);
+const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.55,.62,1.9),new THREE.MeshStandardMaterial({color:0x172b3d,metalness:.35,roughness:.18}));cabin.position.set(0,1.42,-.15);car.add(cabin);
+const hood=new THREE.Mesh(new THREE.BoxGeometry(1.8,.12,1.1),new THREE.MeshStandardMaterial({color:0xf04a37,metalness:.5,roughness:.3}));hood.position.set(0,1.18,1.2);car.add(hood);
+const wheels=[];for(let x of [-1.05,1.05])for(let z of [-1.25,1.25]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.28,16),new THREE.MeshStandardMaterial({color:0x101114,roughness:.8}));w.rotation.z=Math.PI/2;w.position.set(x,.48,z);car.add(w);wheels.push(w)}
+for(let x of [-.65,.65]){let l=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.08),new THREE.MeshStandardMaterial({color:0xffe6a1,emissive:0xffa52b,emissiveIntensity:1.5}));l.position.set(x,.92,2.08);car.add(l)}
+car.position.set(0,0,28);
+let speed=0,steer=0,heading=0,score=0,drift=0;const keys={left:false,right:false,gas:false,brake:false};
+function bind(id,key){let el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;el.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,()=>keys[key]=false))}
+bind('left','left');bind('right','right');bind('gas','gas');bind('brake','brake');
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;if(e.key==='ArrowUp'||e.key==='w')keys.gas=true;if(e.key==='ArrowDown'||e.key==='s')keys.brake=true});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false;if(e.key==='ArrowUp'||e.key==='w')keys.gas=false;if(e.key==='ArrowDown'||e.key==='s')keys.brake=false});
+document.getElementById('play').onclick=()=>document.getElementById('start').style.display='none';
+const smokeGeo=new THREE.BufferGeometry();const N=220;let pos=new Float32Array(N*3),life=new Float32Array(N);smokeGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));const smoke=new THREE.Points(smokeGeo,new THREE.PointsMaterial({color:0xd9d9d9,size:.55,transparent:true,opacity:.55,depthWrite:false}));scene.add(smoke);
+function addSmoke(){let p=car.position.clone();p.x-=Math.sin(heading)*1.8;p.z-=Math.cos(heading)*1.8;for(let i=0;i<2;i++){let j=Math.floor(Math.random()*N);pos[j*3]=p.x+(Math.random()-.5);pos[j*3+1]=.3+Math.random()*.3;pos[j*3+2]=p.z+(Math.random()-.5);life[j]=1}smokeGeo.attributes.position.needsUpdate=true}
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);let dt=Math.min((now-last)/1000,.04);last=now;
+if(keys.gas)speed=Math.min(34,speed+18*dt);else speed*=Math.pow(.986,dt*60);if(keys.brake)speed=Math.max(0,speed-30*dt);
+let turn=(keys.left?1:0)-(keys.right?1:0);steer+=(turn-steer)*Math.min(1,dt*7);heading+=steer*speed*.019*dt;
+let radius=Math.hypot(car.position.x,car.position.z);let desired=28;let angle=Math.atan2(car.position.z,car.position.x);angle+=speed*dt/28;car.position.x=Math.cos(angle)*desired;car.position.z=Math.sin(angle)*desired;heading=-angle+Math.PI/2+steer*.35;car.rotation.y=heading;
+car.position.y=0;wheels.forEach(w=>w.rotation.x-=speed*dt*1.8);
+drift=Math.abs(steer)*speed;if(drift>7){score+=drift*dt*2;addSmoke()}
+document.getElementById('speed').textContent=Math.round(speed*5)+' km/h';document.getElementById('score').textContent=Math.floor(score)+' pts';
+let target=new THREE.Vector3(car.position.x-Math.sin(heading)*10,6.5,car.position.z-Math.cos(heading)*10);camera.position.lerp(target,1-Math.exp(-3*dt));camera.lookAt(car.position.x,1,car.position.z);
+for(let i=0;i<N;i++){life[i]*=.985;if(life[i]<.02)pos[i*3+1]=-20;else pos[i*3+1]+=.012}smokeGeo.attributes.position.needsUpdate=true;
+renderer.render(scene,camera)}
+camera.position.set(0,7,18);requestAnimationFrame(loop);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
